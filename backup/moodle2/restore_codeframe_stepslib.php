@@ -43,6 +43,10 @@ class restore_codeframe_activity_structure_step extends restore_activity_structu
             'codeframe_completion',
             '/activity/codeframe/codeframe_completions/codeframe_completion'
         );
+        $paths[] = new restore_path_element(
+            'codeframe_time',
+            '/activity/codeframe/codeframe_times/codeframe_time'
+        );
 
         return $this->prepare_activity_structure($paths);
     }
@@ -83,11 +87,32 @@ class restore_codeframe_activity_structure_step extends restore_activity_structu
         $data->cmid = $this->task->get_moduleid();
         $data->userid = $this->get_mappingid('user', $data->userid);
 
-        // Only insert if the user was mapped successfully.
-        if ($data->userid) {
+        // Only insert if the user was mapped successfully and not already restored.
+        if ($data->userid && !$DB->record_exists('codeframe_completion', ['cmid' => $data->cmid, 'userid' => $data->userid])) {
             $data->timecompleted = $this->apply_date_offset($data->timecompleted);
             $data->time_spent = isset($data->time_spent) ? (int)$data->time_spent : 0;
             $DB->insert_record('codeframe_completion', $data);
+        }
+    }
+
+    /**
+     * Process the codeframe_time record.
+     *
+     * @param array $data The data.
+     */
+    protected function process_codeframe_time($data) {
+        global $DB;
+
+        $data = (object)$data;
+        $data->cmid = $this->task->get_moduleid();
+        $data->userid = $this->get_mappingid('user', $data->userid);
+
+        if ($data->userid && !$DB->record_exists('codeframe_time', ['cmid' => $data->cmid, 'userid' => $data->userid])) {
+            $data->time_started = !empty($data->time_started) ? $this->apply_date_offset($data->time_started) : 0;
+            $data->last_ping = !empty($data->last_ping) ? $this->apply_date_offset($data->last_ping) : 0;
+            $data->last_session_duration = isset($data->last_session_duration) ? (int)$data->last_session_duration : 0;
+            $data->total_duration = isset($data->total_duration) ? (int)$data->total_duration : 0;
+            $DB->insert_record('codeframe_time', $data);
         }
     }
 

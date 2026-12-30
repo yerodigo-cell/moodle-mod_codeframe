@@ -105,12 +105,18 @@ class mod_codeframe_mod_form extends moodleform_mod {
         $mform->addHelpButton('aspectratio', 'aspectratio', 'mod_codeframe');
 
         // Completion info notice (right below the inputs).
+        if (!empty($this->_cm) && !empty($this->_instance)) {
+            $uniqueurl = codeframe_get_finish_url((int)$this->_cm->id, (int)$this->_instance)->out(false);
+            $infotext = get_string('completioninfo_unique', 'mod_codeframe', s($uniqueurl));
+        } else {
+            $infotext = get_string('completioninfo', 'mod_codeframe', $CFG->wwwroot);
+        }
         $mform->addElement(
             'static',
             'completioninfo',
             '',
             html_writer::div(
-                get_string('completioninfo', 'mod_codeframe', $CFG->wwwroot),
+                $infotext,
                 '',
                 ['class' => 'alert alert-info mt-2 p-3']
             )

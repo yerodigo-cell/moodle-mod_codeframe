@@ -104,51 +104,57 @@ class mark_completed extends codeframe_external_api {
             ];
         }
 
-        // 4. Write to our own tracking table BEFORE calling update_state().
-        // custom_completion::get_state() reads from this table, so the
-        // record must exist when Moodle evaluates the completion rules.
-        $existing = $DB->get_record('codeframe_completion', [
-            'cmid'   => $cm->id,
-            'userid' => $USER->id,
-        ]);
-
-        if ($existing) {
-            // Already recorded — nothing more to do.
-            $completion->set_module_viewed($cm);
-            $completion->update_state($cm, COMPLETION_COMPLETE, $USER->id);
-            return [
-                'status'  => true,
-                'message' => get_string('already_completed', 'mod_codeframe'),
-            ];
+        // 4. Serialize check-then-insert per (cmid, userid) using Moodle's Lock API
+        // to prevent duplicate-key dml_write_exception races across concurrent sessions.
+        $lockfactory = \core\lock\lock_config::get_lock_factory('mod_codeframe_completion');
+        $lock = $lockfactory->get_lock("cm_{$cm->id}_u_{$USER->id}", 10);
+        if (!$lock) {
+            throw new \moodle_exception('locktimeout', 'error');
         }
 
-        // Insert the completion record.
-        $record = new \stdClass();
-        $record->cmid          = $cm->id;
-        $record->userid        = $USER->id;
-        $record->timecompleted = time();
+        $alreadycompleted = false;
+        try {
+            if (method_exists($DB, 'mark_tables_for_primary')) {
+                $DB->mark_tables_for_primary('codeframe_completion');
+                $DB->mark_tables_for_primary('codeframe_time');
+            }
 
-        $timetrack = $DB->get_record('codeframe_time', ['cmid' => $cm->id, 'userid' => $USER->id]);
-        $record->time_spent = 0;
-        if ($timetrack) {
-            $record->time_spent = isset($timetrack->total_duration)
-                ? $timetrack->total_duration
-                : $timetrack->last_session_duration;
+            $existing = $DB->get_record('codeframe_completion', [
+                'cmid'   => $cm->id,
+                'userid' => $USER->id,
+            ]);
+
+            if ($existing) {
+                $alreadycompleted = true;
+            } else {
+                $record = new \stdClass();
+                $record->cmid          = $cm->id;
+                $record->userid        = $USER->id;
+                $record->timecompleted = time();
+
+                $timetrack = $DB->get_record('codeframe_time', ['cmid' => $cm->id, 'userid' => $USER->id]);
+                $record->time_spent = 0;
+                if ($timetrack) {
+                    $record->time_spent = isset($timetrack->total_duration)
+                        ? (int)$timetrack->total_duration
+                        : (int)$timetrack->last_session_duration;
+                }
+
+                $DB->insert_record('codeframe_completion', $record);
+            }
+
+            \mod_codeframe\completion\custom_completion::reset_cache((int)$cm->id, (int)$USER->id);
+        } finally {
+            $lock->release();
         }
 
-        $DB->insert_record('codeframe_completion', $record);
-
-        // Also mark as viewed now that the iframe completed.
-        // This ensures the "View" requirement is only checked off when the content is actually finished.
+        // 5. Update viewed status and trigger Moodle's completion engine AFTER releasing the lock.
         $completion->set_module_viewed($cm);
-
-        // 5. Trigger Moodle's completion engine.
-        // Now get_state() will find the row and return COMPLETION_COMPLETE.
         $completion->update_state($cm, COMPLETION_COMPLETE, $USER->id);
 
         return [
             'status'  => true,
-            'message' => get_string('success_completed', 'mod_codeframe'),
+            'message' => get_string($alreadycompleted ? 'already_completed' : 'success_completed', 'mod_codeframe'),
         ];
     }
 

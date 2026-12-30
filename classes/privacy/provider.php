@@ -161,6 +161,7 @@ class provider implements
         global $DB;
         $DB->delete_records('codeframe_completion', ['cmid' => $context->instanceid]);
         $DB->delete_records('codeframe_time', ['cmid' => $context->instanceid]);
+        \mod_codeframe\completion\custom_completion::reset_cache((int)$context->instanceid);
     }
 
     /**
@@ -192,6 +193,7 @@ class provider implements
 
         $DB->delete_records_select('codeframe_completion', "userid = :userid AND cmid $insql", $params);
         $DB->delete_records_select('codeframe_time', "userid = :userid AND cmid $insql", $params);
+        \mod_codeframe\completion\custom_completion::reset_cache();
     }
 
     /**
@@ -242,5 +244,6 @@ class provider implements
 
         $DB->delete_records_select('codeframe_completion', "cmid = :cmid AND userid $insql", $params);
         $DB->delete_records_select('codeframe_time', "cmid = :cmid AND userid $insql", $params);
+        \mod_codeframe\completion\custom_completion::reset_cache((int)$context->instanceid);
     }
 }

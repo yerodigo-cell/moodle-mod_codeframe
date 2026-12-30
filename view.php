@@ -89,6 +89,7 @@ $templatedata = [
     'url' => '',
     'cmid' => $cm->id,
     'courseid' => $course->id,
+    'activityname' => format_string($codeframe->name, true, ['context' => $context]),
 ];
 
 $basepadding = 56.25; // Default widescreen padding.

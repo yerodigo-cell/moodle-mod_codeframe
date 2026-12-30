@@ -146,5 +146,11 @@ function xmldb_codeframe_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026111700, 'codeframe');
     }
 
+    // Upgrade step: Refresh capability riskbitmasks (RISK_PERSONAL on viewreport) and readonlysession service metadata.
+    if ($oldversion < 2026123000) {
+        update_capabilities('mod_codeframe');
+        upgrade_mod_savepoint(true, 2026123000, 'codeframe');
+    }
+
     return true;
 }

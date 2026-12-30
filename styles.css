@@ -182,6 +182,112 @@ body#page-mod-codeframe-view .codeframe_wrapper.is-fullscreen-fallback {
     background-color: #000;
 }
 
+/* ── In-viewer native confirmation modal (<dialog>) ─────────────────────── */
+.codeframe-confirm-dialog {
+    border: none;
+    border-radius: 12px;
+    padding: 0;
+    max-width: 440px;
+    width: calc(100% - 2rem);
+    background: #fff;
+    color: #212529;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    margin: auto;
+    z-index: 100001;
+}
+
+.codeframe-confirm-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(3px);
+}
+
+.codeframe-confirm-dialog.is-fallback-open {
+    display: block;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.codeframe-confirm-card {
+    padding: 1.75rem 1.5rem 1.5rem;
+    text-align: center;
+}
+
+.codeframe-confirm-badge {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 0.85rem;
+    border-radius: 50%;
+    background-color: #e8f5e9;
+    color: #198754;
+    font-size: 1.5rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.codeframe-confirm-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0 0 0.4rem;
+    color: #111827;
+}
+
+.codeframe-confirm-activity {
+    font-size: 0.975rem;
+    font-weight: 600;
+    color: #0d6efd;
+    margin: 0 0 0.65rem;
+    word-break: break-word;
+}
+
+.codeframe-confirm-desc {
+    font-size: 0.925rem;
+    color: #4b5563;
+    margin: 0 0 1.35rem;
+    line-height: 1.45;
+}
+
+.codeframe-confirm-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.codeframe-confirm-btn {
+    padding: 0.6rem 1.2rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.codeframe-confirm-btn-cancel {
+    background-color: #f3f4f6;
+    color: #374151;
+    border-color: #d1d5db;
+}
+
+.codeframe-confirm-btn-cancel:hover,
+.codeframe-confirm-btn-cancel:focus {
+    background-color: #e5e7eb;
+}
+
+.codeframe-confirm-btn-accept {
+    background-color: #198754;
+    color: #fff;
+}
+
+.codeframe-confirm-btn-accept:hover,
+.codeframe-confirm-btn-accept:focus {
+    background-color: #157347;
+}
+
 /* ── Finish page styles ──────────────────────────────────────────────────── */
 body#page-mod-codeframe-finish {
     background-color: #f8f9fa;
@@ -195,6 +301,16 @@ body#page-mod-codeframe-finish {
     margin: 0;
     color: #212529;
     text-align: center;
+    transition: opacity 0.15s ease;
+}
+
+.codeframe-finish-container.is-relaying {
+    opacity: 0;
+}
+
+.codeframe-finish-activity {
+    color: #0d6efd;
+    margin: 0.5rem 0;
 }
 
 .codeframe-finish-card {

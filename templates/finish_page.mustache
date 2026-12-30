@@ -1,22 +1,64 @@
 {{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
     @template mod_codeframe/finish_page
 
-    Finish page template for Codeframe.
+    Finish page template for Codeframe (fallback confirmation and completion feedback).
 
     Example context (json):
     {
-        "color": "#198754",
-        "title": "Success",
-        "desc": "Activity completed",
+        "isconfirm": true,
+        "iscompleted": false,
+        "color": "#0d6efd",
+        "title": "Finish activity?",
+        "activityname": "Presentation 1",
+        "desc": "Confirm completion to save your progress.",
         "auto": "This window will close automatically.",
-        "btn": "Close"
+        "btn": "Close",
+        "confirmbtn": "Confirm completion",
+        "actionurl": "/mod/codeframe/finish.php",
+        "sesskey": "abc123",
+        "cmid": 10,
+        "token": ""
     }
 }}
-<div class="codeframe-finish-container">
+<div id="codeframe-finish-root" class="codeframe-finish-container{{#isconfirm}} is-relaying{{/isconfirm}}">
     <div class="codeframe-finish-card">
         <h2 style="color: {{color}};">{{title}}</h2>
+        {{#activityname}}
+            <p class="codeframe-finish-activity"><strong>{{activityname}}</strong></p>
+        {{/activityname}}
         <p>{{desc}}</p>
-        <p><small>{{auto}}</small></p>
-        <button id="codeframe-finish-btn" class="codeframe-finish-btn">{{btn}}</button>
+        {{#isconfirm}}
+            <form method="post" action="{{actionurl}}" class="codeframe-finish-form">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="cmid" value="{{cmid}}">
+                {{#token}}
+                    <input type="hidden" name="token" value="{{token}}">
+                {{/token}}
+                <input type="hidden" name="confirm" value="1">
+                <button type="submit" class="codeframe-finish-btn">{{confirmbtn}}</button>
+            </form>
+        {{/isconfirm}}
+        {{^isconfirm}}
+            {{#iscompleted}}
+                <p><small>{{auto}}</small></p>
+            {{/iscompleted}}
+            <button type="button" id="codeframe-finish-btn" class="codeframe-finish-btn">{{btn}}</button>
+        {{/isconfirm}}
     </div>
 </div>

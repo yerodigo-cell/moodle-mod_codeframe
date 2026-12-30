@@ -27,6 +27,7 @@
     * url - string, URL to load in iframe.
     * cmid - int, Course module ID.
     * courseid - int, Course ID.
+    * activityname - string, Formatted activity title.
 
     Example context (json):
     {
@@ -36,7 +37,8 @@
         "error": "",
         "url": "https://example.com/index.html",
         "cmid": 1,
-        "courseid": 2
+        "courseid": 2,
+        "activityname": "Interactive Slides"
     }
 }}
 <div id="codeframeembed" class="codeframe_container">
@@ -49,7 +51,7 @@
                 <div class="alert alert-danger">{{error}}</div>
             {{/haserror}}
             {{^haserror}}
-                <iframe id="codeframe_iframe_{{cmid}}" src="{{url}}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals" allow="autoplay; fullscreen; encrypted-media" style="width: 100%; height: 100%; border: 0;"></iframe>
+                <iframe id="codeframe_iframe_{{cmid}}" src="{{url}}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals" allow="autoplay; fullscreen; encrypted-media" style="width: 100%; height: 100%; border: 0;"></iframe>
             {{/haserror}}
         {{/iframecontent}}
 
@@ -62,13 +64,26 @@
                 <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
             </svg>
         </button>
+
+        <dialog id="codeframe_confirm_modal_{{cmid}}" class="codeframe-confirm-dialog" aria-labelledby="codeframe_confirm_title_{{cmid}}">
+            <div class="codeframe-confirm-card">
+                <div class="codeframe-confirm-badge" aria-hidden="true">&#10003;</div>
+                <h3 id="codeframe_confirm_title_{{cmid}}" class="codeframe-confirm-title">{{#str}}finish_confirm_title, mod_codeframe{{/str}}</h3>
+                <p class="codeframe-confirm-activity">{{activityname}}</p>
+                <p class="codeframe-confirm-desc">{{#str}}finish_confirm_desc, mod_codeframe{{/str}}</p>
+                <div class="codeframe-confirm-actions">
+                    <button type="button" id="codeframe_confirm_cancel_{{cmid}}" class="codeframe-confirm-btn codeframe-confirm-btn-cancel">{{#str}}cancel, moodle{{/str}}</button>
+                    <button type="button" id="codeframe_confirm_accept_{{cmid}}" class="codeframe-confirm-btn codeframe-confirm-btn-accept">{{#str}}finish_confirm_btn, mod_codeframe{{/str}}</button>
+                </div>
+            </div>
+        </dialog>
         {{/haserror}}
     </div>
 </div>
 
 {{#js}}
 require(['mod_codeframe/tracker'], function(tracker) {
-    tracker.init({{{cmid}}}, {{{courseid}}});
+    tracker.init({{cmid}}, {{courseid}});
 });
 
 (function() {

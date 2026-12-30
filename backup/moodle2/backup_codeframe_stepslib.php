@@ -49,21 +49,31 @@ class backup_codeframe_activity_structure_step extends backup_activity_structure
             'userid', 'timecompleted', 'time_spent',
         ]);
 
+        $timetracks = new backup_nested_element('codeframe_times');
+
+        $timetrack = new backup_nested_element('codeframe_time', ['id'], [
+            'userid', 'last_session_duration', 'last_ping', 'total_duration', 'time_started',
+        ]);
+
         // 2. Build the tree.
         $codeframe->add_child($completions);
         $completions->add_child($completion);
+        $codeframe->add_child($timetracks);
+        $timetracks->add_child($timetrack);
 
         // 3. Define the sources.
         $codeframe->set_source_table('codeframe', ['id' => backup::VAR_ACTIVITYID]);
 
-        // Only include completion records if user data is included in the backup.
+        // Only include completion and time tracking records if user data is included in the backup.
         if ($this->get_setting_value('userinfo')) {
             $completion->set_source_table('codeframe_completion', ['cmid' => backup::VAR_MODID]);
+            $timetrack->set_source_table('codeframe_time', ['cmid' => backup::VAR_MODID]);
         }
 
         // 4. Define ID annotations for mapping during restore.
         $codeframe->annotate_ids('course', 'course');
         $completion->annotate_ids('user', 'userid');
+        $timetrack->annotate_ids('user', 'userid');
 
         // 5. Annotate file areas to package the uploaded HTML5 files.
         $codeframe->annotate_files('mod_codeframe', 'intro', null);

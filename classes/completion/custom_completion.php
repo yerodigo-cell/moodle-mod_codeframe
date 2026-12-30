@@ -38,6 +38,32 @@ use core_completion\activity_custom_completion;
  * would create a circular dependency inside update_state().
  */
 class custom_completion extends activity_custom_completion {
+    /** @var array<string, bool> Per-request completion state cache keyed by "cmid_userid". */
+    private static array $cache = [];
+
+    /**
+     * Invalidate cached completion states after writes or deletions.
+     *
+     * @param int|null $cmid Optional course module ID; when null, clears all cached entries.
+     * @param int|null $userid Optional user ID; when null with $cmid set, clears all entries for $cmid.
+     */
+    public static function reset_cache(?int $cmid = null, ?int $userid = null): void {
+        if ($cmid === null) {
+            self::$cache = [];
+            return;
+        }
+        if ($userid !== null) {
+            unset(self::$cache[$cmid . '_' . $userid]);
+            return;
+        }
+        $prefix = $cmid . '_';
+        foreach (array_keys(self::$cache) as $key) {
+            if (strpos((string)$key, $prefix) === 0) {
+                unset(self::$cache[$key]);
+            }
+        }
+    }
+
     /**
      * Return the completion state for the given rule and current user.
      *
@@ -57,19 +83,17 @@ class custom_completion extends activity_custom_completion {
             return COMPLETION_INCOMPLETE;
         }
 
-        // Static cache: lives for the duration of this PHP request only.
-        // Key = "cmid_userid" — unique per activity instance and student.
-        static $cache = [];
+        // Static cache: lives for the duration of this PHP request and is invalidated on write/delete.
         $cachekey = $this->cm->id . '_' . $this->userid;
 
-        if (!array_key_exists($cachekey, $cache)) {
-            $cache[$cachekey] = $DB->record_exists('codeframe_completion', [
+        if (!array_key_exists($cachekey, self::$cache)) {
+            self::$cache[$cachekey] = $DB->record_exists('codeframe_completion', [
                 'cmid'   => $this->cm->id,
                 'userid' => $this->userid,
             ]);
         }
 
-        return $cache[$cachekey] ? COMPLETION_COMPLETE : COMPLETION_INCOMPLETE;
+        return self::$cache[$cachekey] ? COMPLETION_COMPLETE : COMPLETION_INCOMPLETE;
     }
 
     /**

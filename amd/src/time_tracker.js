@@ -16,6 +16,10 @@
 /**
  * Time tracking for codeframe.
  *
+ * Pauses pings automatically when the browser tab is hidden/minimized so Moodle's
+ * idle session timeout ($CFG->sessiontimeout) is preserved and background tabs do
+ * not inflate active study duration or queue overlapping requests.
+ *
  * @module     mod_codeframe/time_tracker
  * @copyright  2026 EduPlugins Studio
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -23,19 +27,39 @@
 
 import * as Ajax from 'core/ajax';
 
+/**
+ * Initialize active time tracking pings for a Codeframe module instance.
+ *
+ * @param {Number} cmid Course module ID.
+ */
 export const init = (cmid) => {
-    // Send a ping immediately and then every 10 seconds.
+    let inFlight = false;
+    let consecutiveFailures = 0;
+    let timerId = null;
+
     const sendPing = () => {
+        if (document.hidden || inFlight) {
+            return;
+        }
+        inFlight = true;
         Ajax.call([{
             methodname: 'mod_codeframe_track_time',
             args: {
                 cmid: cmid
             }
-        }])[0].fail(() => {
-            // Log or handle failure if needed.
+        }])[0].always(() => {
+            inFlight = false;
+        }).done(() => {
+            consecutiveFailures = 0;
+        }).fail(() => {
+            consecutiveFailures++;
+            if (consecutiveFailures >= 3 && timerId !== null) {
+                clearInterval(timerId);
+                timerId = null;
+            }
         });
     };
 
     sendPing();
-    setInterval(sendPing, 10000);
+    timerId = setInterval(sendPing, 10000);
 };

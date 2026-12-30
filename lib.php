@@ -27,10 +27,10 @@
  * Add a new instance of a Codeframe activity.
  *
  * @param stdClass $codeframe The form data submitted by the teacher.
- * @param mod_codeframe_mod_form $mform The form object.
+ * @param mod_codeframe_mod_form|null $mform The form object.
  * @return int The ID of the newly created instance.
  */
-function codeframe_add_instance(stdClass $codeframe, mod_codeframe_mod_form $mform = null) {
+function codeframe_add_instance(stdClass $codeframe, ?mod_codeframe_mod_form $mform = null) {
     global $DB;
 
     $data = new stdClass();
@@ -67,10 +67,10 @@ function codeframe_add_instance(stdClass $codeframe, mod_codeframe_mod_form $mfo
  * Update an existing instance of a Codeframe activity.
  *
  * @param stdClass $codeframe The form data submitted by the teacher.
- * @param mod_codeframe_mod_form $mform The form object.
+ * @param mod_codeframe_mod_form|null $mform The form object.
  * @return bool True on success.
  */
-function codeframe_update_instance(stdClass $codeframe, mod_codeframe_mod_form $mform = null) {
+function codeframe_update_instance(stdClass $codeframe, ?mod_codeframe_mod_form $mform = null) {
     global $DB;
 
     $data = new stdClass();
@@ -126,6 +126,7 @@ function codeframe_delete_instance($id) {
         $fs->delete_area_files($context->id, 'mod_codeframe', 'content', $id);
         $DB->delete_records('codeframe_completion', ['cmid' => $cm->id]);
         $DB->delete_records('codeframe_time', ['cmid' => $cm->id]);
+        \mod_codeframe\completion\custom_completion::reset_cache((int)$cm->id);
     }
 
     // Delete the record from mdl_codeframe.
@@ -159,6 +160,31 @@ function codeframe_supports($feature) {
         default:
             return null;
     }
+}
+
+/**
+ * Generate a deterministic HMAC token bound to a specific Codeframe course module and instance.
+ *
+ * @param int $cmid Course module ID.
+ * @param int $instanceid Codeframe instance ID.
+ * @return string Hex-encoded HMAC token.
+ */
+function codeframe_get_finish_token(int $cmid, int $instanceid): string {
+    return hash_hmac('sha256', "mod_codeframe_finish:{$cmid}:{$instanceid}", get_site_identifier());
+}
+
+/**
+ * Build the unique external completion URL for a specific Codeframe activity instance.
+ *
+ * @param int $cmid Course module ID.
+ * @param int $instanceid Codeframe instance ID.
+ * @return moodle_url
+ */
+function codeframe_get_finish_url(int $cmid, int $instanceid): moodle_url {
+    return new moodle_url('/mod/codeframe/finish.php', [
+        'cmid'  => $cmid,
+        'token' => codeframe_get_finish_token($cmid, $instanceid),
+    ]);
 }
 
 /**
@@ -197,6 +223,23 @@ function codeframe_build_embed_html(string $embedcode): string {
     $scheme = isset($parts['scheme']) ? strtolower($parts['scheme']) : '';
     if (!in_array($scheme, ['http', 'https'], true) || empty($parts['host'])) {
         return '';
+    }
+
+    // Prevent framing same-origin Moodle endpoints via external URL input; local packages must use the content filearea.
+    global $CFG;
+    if (!empty($CFG->wwwroot)) {
+        $wwwrootparts = parse_url($CFG->wwwroot);
+        if (!empty($wwwrootparts['host']) && strtolower($parts['host']) === strtolower($wwwrootparts['host'])) {
+            $wwwrootport = $wwwrootparts['port'] ?? null;
+            $urlport = $parts['port'] ?? null;
+            if ($wwwrootport === $urlport) {
+                $wwwrootpath = isset($wwwrootparts['path']) ? rtrim($wwwrootparts['path'], '/') : '';
+                $urlpath = $parts['path'] ?? '';
+                if ($wwwrootpath === '' || $urlpath === $wwwrootpath || strpos($urlpath, $wwwrootpath . '/') === 0) {
+                    return '';
+                }
+            }
+        }
     }
 
     // Smart URL converters.
@@ -252,18 +295,24 @@ function codeframe_build_embed_html(string $embedcode): string {
  * @return bool False on failure, or sends the file and exits.
  */
 function codeframe_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
-    global $CFG, $DB;
-
-    // Ensure user is logged in.
-    require_course_login($course, true, $cm);
-
-    // Only serve files from the 'content' area.
-    if ($filearea !== 'content') {
+    if ($context->contextlevel !== CONTEXT_MODULE) {
         return false;
     }
 
-    // The first argument is the activity instance ID.
-    $instanceid = array_shift($args);
+    // Ensure user is logged in and authorized to view this module.
+    require_course_login($course, true, $cm);
+    require_capability('mod/codeframe:view', $context);
+
+    // Only serve files from the 'content' area.
+    if ($filearea !== 'content' || empty($args)) {
+        return false;
+    }
+
+    // The first argument is the activity instance ID and must match this course module.
+    $instanceid = (int)array_shift($args);
+    if ($instanceid !== (int)$cm->instance || empty($args)) {
+        return false;
+    }
 
     // Reconstruct the filepath and filename from the remaining arguments.
     $filepath = '/';
@@ -278,6 +327,11 @@ function codeframe_pluginfile($course, $cm, $context, $filearea, $args, $forcedo
 
     if (!$file || $file->is_directory()) {
         send_file_not_found();
+    }
+
+    if (!headers_sent()) {
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: frame-ancestors 'self'");
     }
 
     // Send the stored file to the browser.
@@ -299,11 +353,8 @@ function codeframe_extend_settings_navigation(settings_navigation $settingsnav, 
         return;
     }
 
-    // Only show the report to users with permission to view reports or add instances.
-    if (
-        has_capability('mod/codeframe:viewreport', $PAGE->context) ||
-        has_capability('mod/codeframe:addinstance', $PAGE->context)
-    ) {
+    // Only show the report to users with explicit permission to view reports in this module context.
+    if (has_capability('mod/codeframe:viewreport', $PAGE->context)) {
         // Create the URL for the report page.
         $url = new moodle_url('/mod/codeframe/report.php', ['id' => $PAGE->cm->id]);
 
@@ -369,4 +420,64 @@ function codeframe_get_completion_state($course, $cm, $userid, $type) {
     }
 
     return COMPLETION_UNKNOWN;
+}
+
+/**
+ * Add Codeframe options to the course reset form.
+ *
+ * @param MoodleQuickForm $mform Course reset form instance.
+ */
+function codeframe_reset_course_form_definition(&$mform) {
+    $mform->addElement('header', 'codeframeheader', get_string('modulenameplural', 'mod_codeframe'));
+    $mform->addElement('advcheckbox', 'reset_codeframe_progress', get_string('resetprogress', 'mod_codeframe'));
+}
+
+/**
+ * Default values for the course reset form.
+ *
+ * @param stdClass $course The course object.
+ * @return array Default reset form values.
+ */
+function codeframe_reset_course_form_defaults($course) {
+    return ['reset_codeframe_progress' => 1];
+}
+
+/**
+ * Remove all user completion and time tracking records during a course reset.
+ *
+ * @param stdClass $data Submitted course reset options.
+ * @return array Status items array.
+ */
+function codeframe_reset_userdata($data) {
+    global $DB;
+
+    $status = [];
+    if (empty($data->reset_codeframe_progress)) {
+        return $status;
+    }
+
+    $sql = "SELECT cm.id
+              FROM {course_modules} cm
+              JOIN {modules} m ON m.id = cm.module
+             WHERE cm.course = :courseid
+               AND m.name = :modname";
+    $cmids = $DB->get_fieldset_sql($sql, [
+        'courseid' => $data->courseid,
+        'modname'  => 'codeframe',
+    ]);
+
+    if (!empty($cmids)) {
+        [$insql, $inparams] = $DB->get_in_or_equal($cmids, SQL_PARAMS_NAMED, 'cm');
+        $DB->delete_records_select('codeframe_completion', "cmid {$insql}", $inparams);
+        $DB->delete_records_select('codeframe_time', "cmid {$insql}", $inparams);
+        \mod_codeframe\completion\custom_completion::reset_cache();
+    }
+
+    $status[] = [
+        'component' => get_string('modulenameplural', 'mod_codeframe'),
+        'item'      => get_string('resetprogress', 'mod_codeframe'),
+        'error'     => false,
+    ];
+
+    return $status;
 }

@@ -52,6 +52,7 @@ $capabilities = [
 
     // Ability to view the activity progress report.
     'mod/codeframe:viewreport' => [
+        'riskbitmask'  => RISK_PERSONAL,
         'captype'      => 'read',
         'contextlevel' => CONTEXT_MODULE,
         'archetypes'   => [
