@@ -114,7 +114,8 @@ if ($isvaliddocumentrequest && $cmid > 0 && $hasrecentview && !$tokenrejected) {
     }
 }
 
-$mode = 'error'; // Modes: 'confirm', 'completed', 'error'.
+// Determine current completion flow state without mutating state on GET requests.
+$mode = 'error';
 if ($canfinish && $confirm && data_submitted()) {
     require_sesskey();
     try {
